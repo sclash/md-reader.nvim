@@ -42,6 +42,7 @@ lazy.nvim ~
 >lua
     {
       "sclash/md-reader.nvim",
+      main = "mdr",
       opts = { auto = true },
     }
 <
@@ -155,11 +156,10 @@ save and from this plugin; and is driven with Vim keys.
     `/ ? n N`, `f`/`F`/`yf` (hints), `v`/`V` (caret/visual), `gO` (outline),
     `C-o`/`C-i`, `m`/`'`, `za`, `C-+`/`C--`/`C-0`, `r`, `q`, and `<leader>t`
     (theme cycle).
-  - Full reference: https://github.com/sclash/md-reader#in-app-commands ,
-    https://github.com/sclash/md-reader#default-keybindings ,
-    https://github.com/sclash/md-reader/blob/main/docs/wiki/Keybindings.md ,
-    https://github.com/sclash/md-reader/blob/main/docs/wiki/Configuration.md ,
-    https://github.com/sclash/md-reader/blob/main/docs/wiki/Live-Reload-and-Neovim.md
+  - Full reference: the original repository
+    (https://github.com/sclash/md-reader): README sections for in-app commands
+    and default keybindings, plus the docs/wiki/ pages Keybindings,
+    Configuration and Live Reload and Neovim.
 
 ==============================================================================
 9. LICENSE                                                    *mdr-license*

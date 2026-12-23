@@ -6,7 +6,7 @@
 
 **Neovim plugin for [`mdr`](https://github.com/sclash/md-reader) — live preview of Markdown buffers in the native GPU Markdown reader.**
 
-The canonical source of this plugin lives in [`sclash/md-reader`](https://github.com/sclash/md-reader) at [`editors/nvim/lua/mdr/init.lua`](https://github.com/sclash/md-reader/blob/main/editors/nvim/lua/mdr/init.lua). This repository is the installable mirror for Neovim plugin managers and is synced manually from the canonical copy.
+The canonical source of this plugin lives in [`sclash/md-reader`](https://github.com/sclash/md-reader) at `editors/nvim/lua/mdr/init.lua`. This repository is the installable mirror for Neovim plugin managers and is synced manually from the canonical copy.
 
 ## Contents
 
@@ -32,7 +32,7 @@ The canonical source of this plugin lives in [`sclash/md-reader`](https://github
 
 ## Requirements
 
-- [`mdr`](https://github.com/sclash/md-reader) installed and available on `PATH` (or set `cmd` in `setup()`). See the [installation section](https://github.com/sclash/md-reader#build) of the original repo.
+- [`mdr`](https://github.com/sclash/md-reader) installed and available on `PATH` (or set `cmd` in `setup()`). See the [original repository](https://github.com/sclash/md-reader) for build and installation instructions.
 - Neovim **0.10+** (the plugin uses `vim.uv`).
 - Neovim **0.12+** for the native package manager (`vim.pack`); tested with Neovim 0.12.7.
 - Linux / Wayland (`mdr` itself requires Linux with Vulkan).
@@ -44,6 +44,7 @@ The canonical source of this plugin lives in [`sclash/md-reader`](https://github
 ```lua
 {
   "sclash/md-reader.nvim",
+  main = "mdr",
   opts = { auto = true },
 }
 ```
@@ -122,8 +123,8 @@ vim.keymap.set("n", "<leader>ms", "<cmd>MdrToggleSync<cr>", { desc = "mdr: toggl
 - CLI: `mdr file.md`, `mdr --daemon`, `mdr --version`, `mdr --render-png out.png --width 900 file.md`.
 - In-app commands (press `:`): `:e`, `:reload`, `:tabnew`, `:win`, `:b`, `:ls`, `:q`/`:qa`, `:set bg=dark|light|system`, `:set zoom=`, `:set wrap`, `:set remoteimages=on|off`.
 - Default keybindings include `j`/`k`, `C-d`/`C-u`, `C-f`/`C-b`, `gg`/`G`, `/ ? n N`, `f`/`F`/`yf` (hints), `v`/`V` (caret/visual), `gO` (outline), `C-o`/`C-i`, `m`/`'`, `za`, `C-+`/`C--`/`C-0`, `r`, `q`, and `<leader>t` (theme cycle).
-- Full reference: [README: In-app commands](https://github.com/sclash/md-reader#in-app-commands), [README: Default keybindings](https://github.com/sclash/md-reader#default-keybindings), wiki [Keybindings](https://github.com/sclash/md-reader/blob/main/docs/wiki/Keybindings.md), [Configuration](https://github.com/sclash/md-reader/blob/main/docs/wiki/Configuration.md), [Live Reload and Neovim](https://github.com/sclash/md-reader/blob/main/docs/wiki/Live-Reload-and-Neovim.md).
+- Full reference: the [original repository](https://github.com/sclash/md-reader) (README sections for in-app commands and default keybindings, plus the `docs/wiki/` pages Keybindings, Configuration and Live Reload and Neovim).
 
 ## License
 
-MIT — see [LICENSE](LICENSE). The canonical plugin source lives in [`sclash/md-reader`](https://github.com/sclash/md-reader/blob/main/editors/nvim/lua/mdr/init.lua); this mirror is synced manually (no helper script).
+MIT — see [LICENSE](LICENSE). The canonical plugin source lives in `editors/nvim/lua/mdr/init.lua` in [`sclash/md-reader`](https://github.com/sclash/md-reader); this mirror is synced manually (no helper script).
