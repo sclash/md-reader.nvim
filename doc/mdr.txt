@@ -1,0 +1,171 @@
+*mdr.txt*                     Neovim plugin for mdr
+
+==============================================================================
+CONTENTS                                                        *mdr-contents*
+
+  1. Introduction ..................................... |mdr-intro|
+  2. Requirements ..................................... |mdr-requirements|
+  3. Installation ..................................... |mdr-install|
+  4. Setup ............................................ |mdr-setup|
+  5. Commands ......................................... |mdr-commands|
+  6. Recommended keymaps .............................. |mdr-keymaps|
+  7. How it works ..................................... |mdr-how-it-works|
+  8. mdr itself ....................................... |mdr-mdr|
+  9. License .......................................... |mdr-license|
+
+==============================================================================
+1. INTRODUCTION                                                 *mdr-intro*
+                                                                *mdr.nvim*
+
+md-reader.nvim is the Neovim plugin for *mdr*, a native GPU Markdown reader
+for Linux (https://github.com/sclash/md-reader). It streams the unsaved
+buffer and cursor position to a running mdr instance over the single-instance
+IPC socket, and can start `mdr --daemon` when no instance is listening.
+
+The canonical source lives in sclash/md-reader at
+`editors/nvim/lua/mdr/init.lua`. This repository is the installable mirror
+and is synced manually.
+
+==============================================================================
+2. REQUIREMENTS                                           *mdr-requirements*
+
+  - mdr installed and on `PATH` (or set |mdr-options| `cmd`):
+    https://github.com/sclash/md-reader
+  - Neovim 0.10+ (the plugin uses `vim.uv`).
+  - Neovim 0.12+ for `vim.pack`; tested with Neovim 0.12.7.
+  - Linux / Wayland (mdr requirement).
+
+==============================================================================
+3. INSTALLATION                                               *mdr-install*
+
+lazy.nvim ~
+>lua
+    {
+      "sclash/md-reader.nvim",
+      opts = { auto = true },
+    }
+<
+`opts` calls `require("mdr").setup(opts)`. Do not lazy-load on an event or
+command if you rely on `auto = true`; `setup()` must run before the first
+`BufEnter`.                                                   *mdr-lazy*
+
+Native package manager (Neovim 0.12+) ~
+>lua
+    vim.pack.add({ "https://github.com/sclash/md-reader.nvim" })
+    require("mdr").setup({ auto = true })
+<
+                                                            *mdr-vim-pack*
+
+Built-in packages (packpath) ~
+>sh
+    git clone https://github.com/sclash/md-reader.nvim \
+      ~/.local/share/nvim/site/pack/mdr/start/md-reader.nvim
+<
+Then call `require("mdr").setup(...)` in your `init.lua`.
+                                                            *mdr-pack*
+
+==============================================================================
+4. SETUP                                                        *mdr-setup*
+                                                                *mdr-options*
+
+>lua
+    require("mdr").setup({
+      auto = true,
+      throttle_ms = 16,
+      cmd = "mdr",
+      filetypes = { markdown = true },
+      write_queue_bytes_max = 8 * 1024 * 1024,
+    })
+<
+
+  `auto` (default `true`)
+      Show and follow Markdown buffers on `BufEnter` without stealing focus.
+
+  `throttle_ms` (default `16`)
+      Leading + trailing throttle for `BUFFER` and `CURSOR` frames.
+
+  `cmd` (default `"mdr"`)
+      Executable used to start `mdr --daemon` when no instance listens.
+
+  `filetypes` (default `{ markdown = true }`)
+      Filetype keys the plugin follows.
+
+  `write_queue_bytes_max` (default `8 * 1024 * 1024`)
+      Skip `BUFFER` frames while unsent writes exceed this many bytes;
+      the latest text wins.
+
+==============================================================================
+5. COMMANDS                                                   *mdr-commands*
+
+                                                              *:MdrOpen*
+`:MdrOpen`      Show and follow the current buffer, raising mdr's window.
+
+                                                              *:MdrClose*
+`:MdrClose`     Stop following the current buffer; mdr shows the file on
+                disk again.
+
+                                                              *:MdrToggleSync*
+`:MdrToggleSync`  Pause or resume buffer streaming.
+
+A buffer without a file on disk yet has no path to open; write it first.
+
+==============================================================================
+6. RECOMMENDED KEYMAPS                                          *mdr-keymaps*
+
+The plugin defines no keymaps automatically. Example mappings:
+>lua
+    vim.keymap.set("n", "<leader>mo", "<cmd>MdrOpen<cr>", { desc = "mdr: open buffer" })
+    vim.keymap.set("n", "<leader>mc", "<cmd>MdrClose<cr>", { desc = "mdr: close buffer" })
+    vim.keymap.set("n", "<leader>ms", "<cmd>MdrToggleSync<cr>", { desc = "mdr: toggle sync" })
+<
+
+==============================================================================
+7. HOW IT WORKS                                           *mdr-how-it-works*
+
+  - Connects to `$XDG_RUNTIME_DIR/mdr.sock` (fallback `/tmp/mdr-$UID.sock`);
+    frames use protocol v1.
+  - `TextChanged`/`TextChangedI` send the whole buffer as `BUFFER`;
+    `CursorMoved`/`CursorMovedI` send `CURSOR` (line and column); both are
+    throttled leading + trailing to one per 16 ms.
+  - While a buffer streams it wins over the on-disk file; `BufWritePost`
+    sends a final `BUFFER` matching the written file and `BufUnload` sends
+    `CLOSE`.
+  - If no mdr instance answers, the plugin starts `mdr --daemon` once and
+    retries for up to 2 s. Nothing queues while disconnected: on reconnect
+    the current buffer is sent whole.
+  - An `OPEN` from the plugin routes the file to its existing tab or the
+    active tab of the last focused window.
+
+==============================================================================
+8. MDR ITSELF                                                      *mdr-mdr*
+
+mdr (https://github.com/sclash/md-reader) is a native GPU Markdown reader
+for Linux: it parses with vendored `cmark-gfm`, lays out with its own engine
+and draws with SDL3 + SDL_GPU (Vulkan), with no browser engine. It renders
+GitHub-flavored Markdown, math, Mermaid diagrams and images; updates live on
+save and from this plugin; and is driven with Vim keys.
+
+  - Build/install: https://github.com/sclash/md-reader#build
+  - CLI: `mdr file.md`, `mdr --daemon`, `mdr --version`,
+    `mdr --render-png out.png --width 900 file.md`
+  - In-app commands (press `:`): `:e`, `:reload`, `:tabnew`, `:win`, `:b`,
+    `:ls`, `:q`/`:qa`, `:set bg=dark|light|system`, `:set zoom=`,
+    `:set wrap`, `:set remoteimages=on|off`
+  - Default keybindings include `j`/`k`, `C-d`/`C-u`, `C-f`/`C-b`, `gg`/`G`,
+    `/ ? n N`, `f`/`F`/`yf` (hints), `v`/`V` (caret/visual), `gO` (outline),
+    `C-o`/`C-i`, `m`/`'`, `za`, `C-+`/`C--`/`C-0`, `r`, `q`, and `<leader>t`
+    (theme cycle).
+  - Full reference: https://github.com/sclash/md-reader#in-app-commands ,
+    https://github.com/sclash/md-reader#default-keybindings ,
+    https://github.com/sclash/md-reader/blob/main/docs/wiki/Keybindings.md ,
+    https://github.com/sclash/md-reader/blob/main/docs/wiki/Configuration.md ,
+    https://github.com/sclash/md-reader/blob/main/docs/wiki/Live-Reload-and-Neovim.md
+
+==============================================================================
+9. LICENSE                                                    *mdr-license*
+
+MIT. See LICENSE in the repository. The canonical plugin source lives in
+sclash/md-reader at `editors/nvim/lua/mdr/init.lua`; this mirror is synced
+manually (no helper script).
+
+ vim:tw=78:ts=8:ft=help:norl:
