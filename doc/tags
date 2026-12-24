@@ -1,5 +1,6 @@
 :MdrClose	mdr.txt	/*:MdrClose*
 :MdrOpen	mdr.txt	/*:MdrOpen*
+:MdrQuit	mdr.txt	/*:MdrQuit*
 :MdrToggleSync	mdr.txt	/*:MdrToggleSync*
 mdr-commands	mdr.txt	/*mdr-commands*
 mdr-contents	mdr.txt	/*mdr-contents*

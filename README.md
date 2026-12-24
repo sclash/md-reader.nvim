@@ -92,7 +92,8 @@ require("mdr").setup({
 | Command | Action |
 |---|---|
 | `:MdrOpen` | Show and follow the current buffer, raising `mdr`'s window. |
-| `:MdrClose` | Stop following the current buffer; `mdr` shows the file on disk again. |
+| `:MdrClose` | Delete this buffer in `mdr` (`:bd`): stop following it and close its tab(s). |
+| `:MdrQuit` | Quit `mdr` (`:qa`), including a daemon; never starts `mdr`. |
 | `:MdrToggleSync` | Pause or resume buffer streaming. |
 
 A buffer without a file on disk yet has no path to open; write it first.
@@ -103,16 +104,17 @@ The plugin defines no keymaps automatically. Example mappings:
 
 ```lua
 vim.keymap.set("n", "<leader>mo", "<cmd>MdrOpen<cr>", { desc = "mdr: open buffer" })
-vim.keymap.set("n", "<leader>mc", "<cmd>MdrClose<cr>", { desc = "mdr: close buffer" })
+vim.keymap.set("n", "<leader>mc", "<cmd>MdrClose<cr>", { desc = "mdr: delete buffer" })
+vim.keymap.set("n", "<leader>mq", "<cmd>MdrQuit<cr>", { desc = "mdr: quit mdr" })
 vim.keymap.set("n", "<leader>ms", "<cmd>MdrToggleSync<cr>", { desc = "mdr: toggle sync" })
 ```
 
 ## How it works
 
-- Connects to `$XDG_RUNTIME_DIR/mdr.sock` (fallback `/tmp/mdr-$UID.sock`); frames use protocol v1.
+- Connects to `$XDG_RUNTIME_DIR/mdr.sock` (fallback `/tmp/mdr-$UID.sock`); frames use protocol v2 (strict: update the plugin and mdr together).
 - `TextChanged`/`TextChangedI` send the whole buffer as `BUFFER`; `CursorMoved`/`CursorMovedI` send `CURSOR` (line and column), both throttled leading + trailing to one per 16 ms.
-- While a buffer streams it wins over the on-disk file; `BufWritePost` sends a final `BUFFER` matching the written file and `BufUnload` sends `CLOSE`.
-- If no `mdr` instance answers, the plugin starts `mdr --daemon` once and retries for up to 2 s. Nothing queues while disconnected: on reconnect the current buffer is sent whole.
+- While a buffer streams it wins over the on-disk file; `BufWritePost` sends a final `BUFFER` matching the written file. `:MdrClose` sends `BDELETE` (mdr deletes the buffer like `:bd`); `BufUnload`/`BufDelete`/disconnect send `CLOSE` (mdr goes back to the file).
+- If no `mdr` instance answers, the plugin starts `mdr --daemon` once and retries for up to 2 s. Nothing queues while disconnected: on reconnect the current buffer is sent whole. `:MdrQuit` never starts `mdr`.
 - An `OPEN` from the plugin routes the file to its existing tab or the active tab of the last focused window.
 
 ## mdr itself
@@ -121,7 +123,7 @@ vim.keymap.set("n", "<leader>ms", "<cmd>MdrToggleSync<cr>", { desc = "mdr: toggl
 
 - Build/install `mdr` from the [original repository](https://github.com/sclash/md-reader#build).
 - CLI: `mdr file.md`, `mdr --daemon`, `mdr --version`, `mdr --render-png out.png --width 900 file.md`.
-- In-app commands (press `:`): `:e`, `:reload`, `:tabnew`, `:win`, `:b`, `:ls`, `:q`/`:qa`, `:set bg=dark|light|system`, `:set zoom=`, `:set wrap`, `:set remoteimages=on|off`.
+- In-app commands (press `:`): `:e`, `:reload`, `:tabnew`, `:win`, `:b`, `:bd`, `:ls`, `:q`/`:qa`, `:set bg=dark|light|system`, `:set zoom=`, `:set wrap`, `:set remoteimages=on|off`.
 - Default keybindings include `j`/`k`, `C-d`/`C-u`, `C-f`/`C-b`, `gg`/`G`, `/ ? n N`, `f`/`F`/`yf` (hints), `v`/`V` (caret/visual), `gO` (outline), `C-o`/`C-i`, `m`/`'`, `za`, `C-+`/`C--`/`C-0`, `r`, `q`, and `<leader>t` (theme cycle).
 - Full reference: the [original repository](https://github.com/sclash/md-reader) (README sections for in-app commands and default keybindings, plus the `docs/wiki/` pages Keybindings, Configuration and Live Reload and Neovim).
 
