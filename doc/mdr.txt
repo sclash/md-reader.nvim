@@ -103,17 +103,19 @@ Then call `require("mdr").setup(...)` in your `init.lua`.
 
                                                               *:MdrClose*
 `:MdrClose`     Delete this buffer in mdr (`:bd`): stop following it and
-                close its tab(s).
+                close its tab(s). Only affects a buffer the plugin follows.
 
                                                               *:MdrQuit*
-`:MdrQuit`      Quit mdr (`:qa`), including a daemon; never starts mdr.
+`:MdrQuit`      Quit mdr (`:qa`), including a daemon; clears all
+                attachments and never starts mdr. `:MdrQuit!` is accepted.
 
                                                               *:MdrToggleSync*
 `:MdrToggleSync`  Pause or resume buffer streaming.
 
 A buffer without a file on disk yet has no path to open; write it first.
 
-The IPC protocol is v2 (strict): update the plugin and mdr together.
+The IPC protocol is v2 (strict): update the plugin and mdr together; either
+side reports a protocol-version error until both are updated.
 
 ==============================================================================
 6. RECOMMENDED KEYMAPS                                          *mdr-keymaps*
@@ -131,16 +133,21 @@ The plugin defines no keymaps automatically. Example mappings:
 
   - Connects to `$XDG_RUNTIME_DIR/mdr.sock` (fallback `/tmp/mdr-$UID.sock`);
     frames use protocol v2 (strict: update the plugin and mdr together).
-  - `TextChanged`/`TextChangedI` send the whole buffer as `BUFFER`;
-    `CursorMoved`/`CursorMovedI` send `CURSOR` (line and column); both are
-    throttled leading + trailing to one per 16 ms.
+  - `TextChanged`/`TextChangedI`/`TextChangedP` send the whole buffer as
+    `BUFFER`; `CursorMoved`/`CursorMovedI` send `CURSOR` (line and column);
+    both are throttled leading + trailing to one per 16 ms.
   - While a buffer streams it wins over the on-disk file; `BufWritePost`
     sends a final `BUFFER` matching the written file. `:MdrClose` sends
-    `BDELETE` (mdr deletes the buffer like `:bd`); `BufUnload`/`BufDelete`/
-    disconnect send `CLOSE` (mdr goes back to the file).
+    `BDELETE` (mdr deletes the buffer like `:bd`, closing its tabs while at
+    least one tab remains); `BufUnload`/`BufDelete` send `CLOSE` (mdr goes
+    back to the file), and `VimLeavePre` closes the connection so mdr
+    releases every buffer of this client (each goes back to its file).
   - If no mdr instance answers, the plugin starts `mdr --daemon` once and
     retries for up to 2 s. Nothing queues while disconnected: on reconnect
-    the current buffer is sent whole. `:MdrQuit` never starts mdr.
+    the current buffer is sent whole.
+  - `:MdrQuit` clears all attachments and sends `QUIT` over the pipe, or
+    `HELLO` + `QUIT` on a one-shot connection when no pipe is open. It never
+    starts mdr and reports when no instance answers.
   - An `OPEN` from the plugin routes the file to its existing tab or the
     active tab of the last focused window.
 
@@ -156,17 +163,39 @@ save and from this plugin; and is driven with Vim keys.
   - Build/install: https://github.com/sclash/md-reader#build
   - CLI: `mdr file.md`, `mdr --daemon`, `mdr --version`,
     `mdr --render-png out.png --width 900 file.md`
-  - In-app commands (press `:`): `:e`, `:reload`, `:tabnew`, `:win`, `:b`,
-    `:bd`, `:ls`, `:q`/`:qa`, `:set bg=dark|light|system`, `:set zoom=`,
-    `:set wrap`, `:set remoteimages=on|off`
+  - In-app commands (press `:`): `:e [path]`, `:reload`, `:tabnew [path]`,
+    `:win [path]`, `:b {n|name}`, `:bn`/`:bp`, `:bd [n|name]` (`:bd!`,
+    `:bdelete`), `:ls` (`:buffers`, `:files`), `:marks`, `:q`/`:qa`,
+    `:set bg=dark|light|system`, `:set zoom=`, `:set wrap`/`nowrap`/`wrap!`,
+    `:set remoteimages=on|off`
   - Default keybindings include `j`/`k`, `C-d`/`C-u`, `C-f`/`C-b`, `gg`/`G`,
-    `/ ? n N`, `f`/`F`/`yf` (hints), `v`/`V` (caret/visual), `gO` (outline),
-    `C-o`/`C-i`, `m`/`'`, `za`, `C-+`/`C--`/`C-0`, `r`, `q`, and `<leader>t`
-    (theme cycle).
+    `/ ? n N`, `f`/`F`/`yf` (hints), `v`/`V` (caret/visual), `gO` (outline;
+    `:ls` shares its keys), `C-o`/`C-i`, `m`/`'`, `za`, `C-+`/`C--`/`C-0`,
+    `r`, `q`, and `<leader>t` (theme cycle).
   - Full reference: the original repository
     (https://github.com/sclash/md-reader): README sections for in-app commands
-    and default keybindings, plus the docs/wiki/ pages Keybindings,
+    and default keybindings, plus the docs/wiki/ pages Usage, Keybindings,
     Configuration and Live Reload and Neovim.
+
+Buffer deletion ~
+                                                            *mdr-bdelete*
+
+`:bd [n|name]`, `:bd!`, and `:bdelete` delete the current buffer, or buffer
+`n` or a buffer matching `name`. Tabs showing it close while at least one tab
+remains; a sole tab switches to the alternate or lowest-numbered other
+buffer, or the empty page. A trailing `!` has no additional effect.
+
+Buffer list overlay ~
+                                                       *mdr-buffer-list*
+
+`:ls` (`:buffers`, `:files`) opens a fuzzy-filtered buffer list in the
+message rows using the same keys as the `gO` outline. `j`/`k` and
+`C-n`/`C-j`/`C-p`/`C-k` step; typing (or `/`) starts a case-insensitive
+subsequence filter over buffer number and displayed name; `Backspace` edits
+it; `Esc` steps out of typing and then closes; `Enter` switches to the
+selected buffer. The status line shows `-- BUFFERS -- {filter}`. A
+buffer-table change (`:bd`, an open, an unload) closes the list; `:marks`
+stays a static overlay dismissed by any key.
 
 ==============================================================================
 9. LICENSE                                                    *mdr-license*

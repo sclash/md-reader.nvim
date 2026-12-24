@@ -33,6 +33,7 @@ The canonical source of this plugin lives in [`sclash/md-reader`](https://github
 ## Requirements
 
 - [`mdr`](https://github.com/sclash/md-reader) installed and available on `PATH` (or set `cmd` in `setup()`). See the [original repository](https://github.com/sclash/md-reader) for build and installation instructions.
+- Both `mdr` and this plugin must speak IPC protocol v2; update them together (mixing versions reports a protocol-version error).
 - Neovim **0.10+** (the plugin uses `vim.uv`).
 - Neovim **0.12+** for the native package manager (`vim.pack`); tested with Neovim 0.12.7.
 - Linux / Wayland (`mdr` itself requires Linux with Vulkan).
@@ -92,8 +93,8 @@ require("mdr").setup({
 | Command | Action |
 |---|---|
 | `:MdrOpen` | Show and follow the current buffer, raising `mdr`'s window. |
-| `:MdrClose` | Delete this buffer in `mdr` (`:bd`): stop following it and close its tab(s). |
-| `:MdrQuit` | Quit `mdr` (`:qa`), including a daemon; never starts `mdr`. |
+| `:MdrClose` | Delete this buffer in `mdr` (`:bd`): stop following it and close its tab(s). Only affects a buffer the plugin is following. |
+| `:MdrQuit` | Quit `mdr` (`:qa`), including a daemon; clears all attachments and never starts `mdr`. `:MdrQuit!` is accepted. |
 | `:MdrToggleSync` | Pause or resume buffer streaming. |
 
 A buffer without a file on disk yet has no path to open; write it first.
@@ -111,10 +112,10 @@ vim.keymap.set("n", "<leader>ms", "<cmd>MdrToggleSync<cr>", { desc = "mdr: toggl
 
 ## How it works
 
-- Connects to `$XDG_RUNTIME_DIR/mdr.sock` (fallback `/tmp/mdr-$UID.sock`); frames use protocol v2 (strict: update the plugin and mdr together).
-- `TextChanged`/`TextChangedI` send the whole buffer as `BUFFER`; `CursorMoved`/`CursorMovedI` send `CURSOR` (line and column), both throttled leading + trailing to one per 16 ms.
-- While a buffer streams it wins over the on-disk file; `BufWritePost` sends a final `BUFFER` matching the written file. `:MdrClose` sends `BDELETE` (mdr deletes the buffer like `:bd`); `BufUnload`/`BufDelete`/disconnect send `CLOSE` (mdr goes back to the file).
-- If no `mdr` instance answers, the plugin starts `mdr --daemon` once and retries for up to 2 s. Nothing queues while disconnected: on reconnect the current buffer is sent whole. `:MdrQuit` never starts `mdr`.
+- Connects to `$XDG_RUNTIME_DIR/mdr.sock` (fallback `/tmp/mdr-$UID.sock`); frames use protocol v2 (strict: an old plugin against a new `mdr`, or the reverse, reports a protocol-version error until both are updated).
+- `TextChanged`/`TextChangedI`/`TextChangedP` send the whole buffer as `BUFFER`; `CursorMoved`/`CursorMovedI` send `CURSOR` (line and column), both throttled leading + trailing to one per 16 ms.
+- While a buffer streams it wins over the on-disk file; `BufWritePost` sends a final `BUFFER` matching the written file. `:MdrClose` sends `BDELETE` (mdr deletes the buffer like `:bd`, closing its tabs while at least one tab remains); `BufUnload`/`BufDelete` send `CLOSE` (mdr goes back to the file), and `VimLeavePre` closes the connection so mdr releases every buffer of the client (each returns to its file).
+- If no `mdr` instance answers, the plugin starts `mdr --daemon` once and retries for up to 2 s. Nothing queues while disconnected: on reconnect the current buffer is sent whole. `:MdrQuit` clears all attachments and sends `QUIT` over the pipe, or `HELLO` + `QUIT` on a one-shot connection when no pipe is open; it never starts `mdr` and reports when no instance answers.
 - An `OPEN` from the plugin routes the file to its existing tab or the active tab of the last focused window.
 
 ## mdr itself
@@ -123,9 +124,11 @@ vim.keymap.set("n", "<leader>ms", "<cmd>MdrToggleSync<cr>", { desc = "mdr: toggl
 
 - Build/install `mdr` from the [original repository](https://github.com/sclash/md-reader#build).
 - CLI: `mdr file.md`, `mdr --daemon`, `mdr --version`, `mdr --render-png out.png --width 900 file.md`.
-- In-app commands (press `:`): `:e`, `:reload`, `:tabnew`, `:win`, `:b`, `:bd`, `:ls`, `:q`/`:qa`, `:set bg=dark|light|system`, `:set zoom=`, `:set wrap`, `:set remoteimages=on|off`.
-- Default keybindings include `j`/`k`, `C-d`/`C-u`, `C-f`/`C-b`, `gg`/`G`, `/ ? n N`, `f`/`F`/`yf` (hints), `v`/`V` (caret/visual), `gO` (outline), `C-o`/`C-i`, `m`/`'`, `za`, `C-+`/`C--`/`C-0`, `r`, `q`, and `<leader>t` (theme cycle).
-- Full reference: the [original repository](https://github.com/sclash/md-reader) (README sections for in-app commands and default keybindings, plus the `docs/wiki/` pages Keybindings, Configuration and Live Reload and Neovim).
+- In-app commands (press `:`): `:e [path]`, `:reload`, `:tabnew [path]`, `:win [path]`, `:b {n|name}`, `:bn`/`:bp`, `:bd [n|name]` (`:bd!`, `:bdelete`), `:ls` (`:buffers`, `:files`), `:marks`, `:q`/`:qa`, `:set bg=dark|light|system`, `:set zoom=`, `:set wrap`/`nowrap`/`wrap!`, `:set remoteimages=on|off`.
+- `:bd` buffer deletion: deletes the current buffer, or buffer `n` or a buffer matching `name`. Tabs showing it close while at least one tab remains; a sole tab switches to the alternate or lowest-numbered other buffer, or the empty page.
+- `:ls` buffer list overlay: a fuzzy-filtered buffer list in the message rows navigated with the same keys as `gO` (`j`/`k` and `C-n`/`C-j`/`C-p`/`C-k` step; typing or `/` starts a case-insensitive subsequence filter over buffer number and displayed name; `Backspace` edits it; `Esc` steps out of typing and then closes; `Enter` switches to the selected buffer). The status line shows `-- BUFFERS -- {filter}`; a buffer-table change (`:bd`, an open, an unload) closes it, while `:marks` stays a static overlay dismissed by any key.
+- Default keybindings include `j`/`k`, `C-d`/`C-u`, `C-f`/`C-b`, `gg`/`G`, `/ ? n N`, `f`/`F`/`yf` (hints), `v`/`V` (caret/visual), `gO` (outline; `:ls` shares its keys), `C-o`/`C-i`, `m`/`'`, `za`, `C-+`/`C--`/`C-0`, `r`, `q`, and `<leader>t` (theme cycle).
+- Full reference: the [original repository](https://github.com/sclash/md-reader) (README sections for in-app commands and default keybindings, plus the `docs/wiki/` pages Usage, Keybindings, Configuration and Live Reload and Neovim).
 
 ## License
 

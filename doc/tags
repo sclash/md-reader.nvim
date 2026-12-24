@@ -2,6 +2,8 @@
 :MdrOpen	mdr.txt	/*:MdrOpen*
 :MdrQuit	mdr.txt	/*:MdrQuit*
 :MdrToggleSync	mdr.txt	/*:MdrToggleSync*
+mdr-bdelete	mdr.txt	/*mdr-bdelete*
+mdr-buffer-list	mdr.txt	/*mdr-buffer-list*
 mdr-commands	mdr.txt	/*mdr-commands*
 mdr-contents	mdr.txt	/*mdr-contents*
 mdr-how-it-works	mdr.txt	/*mdr-how-it-works*
